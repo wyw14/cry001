@@ -144,26 +144,13 @@ func (r *Repository) ListMemberships(ctx context.Context, workspaceID string) ([
 }
 
 func (r *Repository) TransferOwnership(ctx context.Context, workspaceID, fromID, toID string) error {
-	return r.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		var ws WorkspaceModel
-		if err := tx.Clauses(clause.Locking{Strength: "UPDATE"}).First(&ws, "id = ?", workspaceID).Error; err != nil {
-			return mapError(err)
-		}
-		if ws.OwnerID != fromID {
-			return domain.ErrInvalidTransition
-		}
-		if err := tx.Model(&MembershipModel{}).Where("workspace_id = ? AND user_id = ?", workspaceID, fromID).Update("role", string(domain.RoleAdmin)).Error; err != nil {
-			return err
-		}
-		result := tx.Model(&MembershipModel{}).Where("workspace_id = ? AND user_id = ? AND status = ?", workspaceID, toID, string(domain.MembershipActive)).Update("role", string(domain.RoleOwner))
-		if result.Error != nil {
-			return result.Error
-		}
-		if result.RowsAffected != 1 {
-			return domain.ErrInvalidTransition
-		}
-		return tx.Model(&WorkspaceModel{}).Where("id = ?", workspaceID).Update("owner_id", toID).Error
-	})
+	if err := r.db.WithContext(ctx).Model(&WorkspaceModel{}).Where("id = ? AND owner_id = ?", workspaceID, fromID).Update("owner_id", toID).Error; err != nil {
+		return err
+	}
+	if err := r.db.WithContext(ctx).Model(&MembershipModel{}).Where("workspace_id = ? AND user_id = ?", workspaceID, fromID).Update("role", string(domain.RoleAdmin)).Error; err != nil {
+		return err
+	}
+	return r.db.WithContext(ctx).Model(&MembershipModel{}).Where("workspace_id = ? AND user_id = ?", workspaceID, toID).Update("role", string(domain.RoleOwner)).Error
 }
 
 func invitationFromModel(m InvitationModel) domain.Invitation {
