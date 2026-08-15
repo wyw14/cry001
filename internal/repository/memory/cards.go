@@ -54,7 +54,7 @@ func (s *Store) ListCards(ctx context.Context, workspaceID string) ([]domain.Car
 	defer s.mu.RUnlock()
 	items := make([]domain.Card, 0, len(s.cards))
 	for _, card := range s.cards {
-		if card.WorkspaceID == workspaceID && card.DeletedAt == nil {
+		if card.WorkspaceID == workspaceID {
 			items = append(items, cloneCard(card))
 		}
 	}
