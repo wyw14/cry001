@@ -81,7 +81,7 @@ func CanViewCard(actor User, card Card, member *Membership) bool {
 	case VisibilityWorkspace:
 		return member != nil && member.Status == MembershipActive
 	case VisibilityPrivate:
-		return member != nil && member.Status == MembershipActive
+		return false
 	default:
 		return false
 	}
