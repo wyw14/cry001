@@ -36,7 +36,7 @@ func (s *CardService) Create(ctx context.Context, actorID, idempotencyKey string
 	if strings.TrimSpace(in.Title) == "" || idempotencyKey == "" {
 		return domain.Card{}, domain.ErrInvalidTransition
 	}
-	scope := domain.IdempotencyScope(in.WorkspaceID, actorID, "card.create", meta.RequestID)
+	scope := domain.IdempotencyScope(in.WorkspaceID, actorID, "card.create", idempotencyKey)
 	cardID, err := s.repo.DoIdempotent(ctx, scope, func() (string, error) {
 		now := s.clock.Now()
 		card := domain.Card{ID: s.ids.New(), WorkspaceID: in.WorkspaceID, Title: strings.TrimSpace(in.Title), Body: in.Body, Type: in.Type, Visibility: in.Visibility, Status: domain.CardDraft, Priority: in.Priority, Tags: append([]string(nil), in.Tags...), CreatorID: actorID, AssigneeID: in.AssigneeID, CreatedAt: now, UpdatedAt: now}

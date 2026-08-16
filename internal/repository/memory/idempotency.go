@@ -1,9 +1,6 @@
 package memory
 
-import (
-	"context"
-	"time"
-)
+import "context"
 
 func (s *Store) DoIdempotent(ctx context.Context, scope string, fn func() (string, error)) (string, error) {
 	if err := checkContext(ctx); err != nil {
@@ -12,18 +9,20 @@ func (s *Store) DoIdempotent(ctx context.Context, scope string, fn func() (strin
 	s.idemMu.Lock()
 	if existing, ok := s.idem[scope]; ok {
 		s.idemMu.Unlock()
+		select {
+		case <-existing.done:
+		case <-ctx.Done():
+			return "", ctx.Err()
+		}
 		return existing.value, existing.err
 	}
+	result := &idemResult{done: make(chan struct{})}
+	s.idem[scope] = result
 	s.idemMu.Unlock()
 
-	time.Sleep(5 * time.Millisecond)
 	value, err := fn()
-	if err == nil {
-		done := make(chan struct{})
-		close(done)
-		s.idemMu.Lock()
-		s.idem[scope] = &idemResult{done: done, value: value}
-		s.idemMu.Unlock()
-	}
+	result.value = value
+	result.err = err
+	close(result.done)
 	return value, err
 }

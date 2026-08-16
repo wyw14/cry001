@@ -337,12 +337,52 @@ func (r *Repository) RevokeTokenFamily(ctx context.Context, familyID string, now
 }
 
 func (r *Repository) DoIdempotent(ctx context.Context, scope string, fn func() (string, error)) (string, error) {
-	value, err := fn()
-	if err != nil {
+	now := time.Now().UTC()
+	reservation := IdempotencyModel{Scope: scope, Value: "", State: "running", CreatedAt: now, UpdatedAt: now}
+	inserted := true
+	if err := r.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&reservation).Error; err != nil {
 		return "", err
 	}
-	entry := IdempotencyModel{Scope: scope, Value: value, State: "done", CreatedAt: time.Now().UTC(), UpdatedAt: time.Now().UTC()}
-	if err := r.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&entry).Error; err != nil {
+	if r.db.RowsAffected == 0 {
+		inserted = false
+	}
+	if !inserted {
+		for {
+			if ctx.Err() != nil {
+				return "", ctx.Err()
+			}
+			var existing IdempotencyModel
+			if err := r.db.WithContext(ctx).First(&existing, "scope = ?", scope).Error; err != nil {
+				if errors.Is(err, gorm.ErrRecordNotFound) {
+					if err := r.db.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&reservation).Error; err != nil {
+						return "", err
+					}
+					if r.db.RowsAffected > 0 {
+						inserted = true
+						break
+					}
+					continue
+				}
+				return "", err
+			}
+			if existing.State == "done" {
+				return existing.Value, nil
+			}
+			select {
+			case <-ctx.Done():
+				return "", ctx.Err()
+			case <-time.After(5 * time.Millisecond):
+			}
+		}
+	}
+
+	value, err := fn()
+	if err != nil {
+		r.db.WithContext(ctx).Where("scope = ? AND state = ?", scope, "running").Delete(&IdempotencyModel{})
+		return "", err
+	}
+	doneAt := time.Now().UTC()
+	if err := r.db.WithContext(ctx).Model(&IdempotencyModel{}).Where("scope = ? AND state = ?", scope, "running").Updates(map[string]any{"value": value, "state": "done", "updated_at": doneAt}).Error; err != nil {
 		return "", err
 	}
 	return value, nil

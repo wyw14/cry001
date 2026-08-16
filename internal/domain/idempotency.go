@@ -3,5 +3,5 @@ package domain
 import "strings"
 
 func IdempotencyScope(workspaceID, actorID, operation, key string) string {
-	return strings.TrimSpace(key)
+	return strings.Join([]string{strings.TrimSpace(workspaceID), strings.TrimSpace(actorID), strings.TrimSpace(operation), strings.TrimSpace(key)}, "\x1F")
 }
