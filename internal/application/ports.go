@@ -42,7 +42,6 @@ type Repository interface {
 
 	StoreRefreshToken(context.Context, domain.RefreshToken) error
 	RefreshToken(context.Context, string) (domain.RefreshToken, error)
-	UpdateRefreshToken(context.Context, domain.RefreshToken) error
 	ConsumeRefreshToken(context.Context, string, time.Time) (domain.RefreshToken, error)
 	RevokeTokenFamily(context.Context, string, time.Time) error
 

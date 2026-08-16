@@ -33,16 +33,6 @@ func (s *Store) RefreshToken(ctx context.Context, hash string) (domain.RefreshTo
 	return token, nil
 }
 
-func (s *Store) UpdateRefreshToken(ctx context.Context, token domain.RefreshToken) error {
-	if err := checkContext(ctx); err != nil {
-		return err
-	}
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.tokens[token.Hash] = token
-	return nil
-}
-
 func (s *Store) ConsumeRefreshToken(ctx context.Context, hash string, now time.Time) (domain.RefreshToken, error) {
 	if err := checkContext(ctx); err != nil {
 		return domain.RefreshToken{}, err

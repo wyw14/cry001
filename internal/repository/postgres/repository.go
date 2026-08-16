@@ -300,9 +300,6 @@ func (r *Repository) RefreshToken(ctx context.Context, hash string) (domain.Refr
 	err := r.db.WithContext(ctx).First(&m, "hash = ?", hash).Error
 	return tokenFromModel(m), mapError(err)
 }
-func (r *Repository) UpdateRefreshToken(ctx context.Context, t domain.RefreshToken) error {
-	return r.db.WithContext(ctx).Save(&RefreshTokenModel{Hash: t.Hash, UserID: t.UserID, FamilyID: t.FamilyID, ExpiresAt: t.ExpiresAt, UsedAt: t.UsedAt, RevokedAt: t.RevokedAt}).Error
-}
 
 func (r *Repository) ConsumeRefreshToken(ctx context.Context, hash string, now time.Time) (domain.RefreshToken, error) {
 	var result domain.RefreshToken

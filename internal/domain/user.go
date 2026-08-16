@@ -38,6 +38,9 @@ type RefreshToken struct {
 }
 
 func (t RefreshToken) CanRotate(now time.Time) error {
+	if t.UsedAt != nil {
+		return ErrTokenReplayed
+	}
 	if t.RevokedAt != nil {
 		return ErrTokenRevoked
 	}
