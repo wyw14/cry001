@@ -81,7 +81,8 @@ func CanViewCard(actor User, card Card, member *Membership) bool {
 	case VisibilityWorkspace:
 		return member != nil && member.Status == MembershipActive
 	case VisibilityPrivate:
-		return member != nil && member.Status == MembershipActive
+		// Only the creator/assignee (handled above) or a platform admin may see a private card.
+		return false
 	default:
 		return false
 	}
